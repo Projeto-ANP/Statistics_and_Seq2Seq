@@ -9,9 +9,33 @@ Esta seção isola o mecanismo de seleção do CARTE. A comparação é feita em
 
 \subsection{Buscas sem LLM} \label{subsec:buscas-sem-llm}
 
-Para isolar o efeito do modelo de linguagem, o agente foi substituído por três políticas que não usam LLM. A busca aleatória foi repetida três vezes, e o valor reportado é a média. A busca gulosa e a seleção por bandit (UCB) são determinísticas. As três partem de um histórico vazio, usam as mesmas ferramentas e receitas do agente, com uma grade fixa de parâmetros, e aplicam a mesma regra final. O espaço das buscas é um subconjunto do espaço do agente, que pode propor estratégias fora da grade. Entre as políticas de busca, muda apenas o mecanismo que propõe novas estratégias.
+Para isolar o efeito do modelo de linguagem, o agente foi substituído por três políticas que não usam LLM. As três partem de um histórico vazio, usam o mesmo catálogo de ações determinísticas do agente, com uma grade fixa de parâmetros, dispõem do mesmo orçamento de até doze avaliações por série e aplicam a mesma decisão final, descrita na Seção~\ref{subsec:decisao-final}. A Tabela~\ref{tab:ablacao-buscas-grade} reúne as opções da grade. Cada estratégia combina um pool, uma agregação e, quando a agregação é ponderada, um método de pesos.
 
-A Tabela~\ref{tab:ablacao-buscas-smape} apresenta o SMAPE médio por conjunto de dados. A coluna \textit{política escolhida} indica, em cada série, a política de busca de menor pontuação de validação, e reporta o teste dessa política. As duas últimas linhas trazem a média dos sete conjuntos e o agregado das 680 séries.
+\begin{table}[H]
+\centering
+\small
+\caption[Opções da grade das buscas sem LLM.]{Opções da grade fixa das buscas sem LLM. Cada estratégia combina um pool, uma agregação e, quando a agregação é ponderada, um método de pesos.}
+\label{tab:ablacao-buscas-grade}
+\begin{tabular}{@{}p{3.2cm}p{10.8cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Opções} \\
+\midrule
+Pool & Completo, seleção por estabilidade com $k \in \{3,5,7,9,11,13,15\}$, seleção pelos $k$ melhores com $k \in \{3,5,8\}$ e seleção forward. \\
+Agregação & Média, mediana, média aparada com 20\% de corte, DBA e ponderada. \\
+Método de pesos & Erro inverso, tendência do erro, meta-modelo entre séries (quando o conjunto tem séries suficientes), melhor preditor por passo, média dos três melhores por passo e busca gulosa. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cada proposta é avaliada nas três janelas de validação e recebe a pontuação da Seção~\ref{sec:pontuacao}, a média ponderada das razões de SMAPE em relação à média simples do pool. O espaço das buscas é um subconjunto do espaço do agente, que pode propor estratégias fora da grade. Entre as políticas de busca, muda apenas o mecanismo que propõe novas estratégias.
+
+A busca aleatória sorteia o método de agregação e o pool de forma uniforme e, quando a agregação é ponderada, sorteia também o método de pesos. Estratégias repetidas são descartadas e não consomem avaliação. Ela foi repetida três vezes para reduzir a variabilidade da amostragem, e o valor reportado é a média.
+
+A busca gulosa e a UCB partem do mesmo candidato inicial, sorteado da grade no início da busca, e, a partir dele, são determinísticas. Usam uma única execução por série. O candidato inicial consome uma das doze avaliações e serve apenas como ponto de partida. Ele é sorteado para não privilegiar uma estratégia específica, e as duas buscas usam o mesmo candidato para que a comparação entre elas não dependa do ponto de partida.
+
+A gulosa avalia, a cada passo, vizinhos que mantêm dois componentes e alteram o pool, a agregação ou o método de pesos, adota a primeira melhoria e encerra quando nenhum vizinho melhora. A UCB trata os cinco métodos de agregação como braços do bandit. Dentro de cada braço, percorre as combinações de pool e, quando a agregação é ponderada, de pesos. A recompensa é a melhoria normalizada sobre o líder, com coeficiente de exploração constante.
+
+A Tabela~\ref{tab:ablacao-buscas-smape} apresenta o SMAPE médio por conjunto de dados. A coluna CARTE reporta a média das dez execuções independentes do agente. A coluna \textit{política escolhida} não corresponde a uma quarta política de busca. Em cada série, ela identifica, entre as três políticas, aquela cuja estratégia final, após a aplicação da mesma decisão final, obteve a menor pontuação de validação, e reporta a métrica de teste correspondente. Para a aleatória, a pontuação e a métrica de teste são as médias das três repetições. A escolha da política usa apenas as pontuações de validação, e os valores reais da janela de teste são usados somente para medir o resultado. As duas últimas linhas trazem a média dos sete conjuntos e o agregado das 680 séries.
 
 \begin{table}[H]
 \centering
@@ -40,7 +64,7 @@ O CARTE obtém o menor SMAPE na média dos sete conjuntos, com 20,27\%, e no agr
 
 O CARTE é o melhor SMAPE em quatro dos sete conjuntos, ETTh2, ETTm1, ETTm2 e M4. A busca aleatória vence na ANP, e a UCB vence no ETTh1 e no NN5. As maiores diferenças a favor do CARTE contra a aleatória estão no ETTm1 e no ETTm2. Contra a UCB, estão no ETTm1 e no ETTh2. Contra a gulosa, a maior diferença está no ETTm1, seguida do ETTh1. Em ANP, ETTh1 e NN5, a melhor busca vence por margens de 0,15 a 0,48 ponto percentual. Uma diferença de 0,1 ponto percentual no SMAPE médio é uma diferença no erro médio de previsão, não uma posição no ranking. Ela se repete nas duas agregações.
 
-A Tabela~\ref{tab:ablacao-buscas-pocid} repete a estrutura para o POCID. O POCID é reportado em separado e não participa da escolha da estratégia.
+A Tabela~\ref{tab:ablacao-buscas-pocid} repete a estrutura para o POCID. A coluna \textit{política escolhida} é a mesma da tabela anterior, definida pela pontuação de validação, que usa SMAPE. O POCID é reportado em separado e não participa da escolha.
 
 \begin{table}[H]
 \centering
@@ -110,7 +134,7 @@ POCID & 124 & 95 & 145 & 107 & 209 \\
 
 A gulosa é o melhor SMAPE em 196 séries, contra 150 do CARTE. A diferença entre as duas contagens não se traduz em melhor média para a gulosa porque suas perdas são maiores.
 
-A política escolhida por série na validação tem 22,17\% de SMAPE na média dos sete, atrás do CARTE, da aleatória e da UCB, e à frente apenas da gulosa. No POCID, tem o maior valor na média dos sete, 54,68\%, mas fica em 56,17\% no agregado, abaixo do CARTE. A escolha da política na validação não reproduz a vantagem do agente. O p bruto dessa comparação no SMAPE é 0,042, mas o valor corrigido é 0,127. A diferença entre o CARTE e a política escolhida é compatível com o uso do diagnóstico da série e do histórico de tentativas na escolha das estratégias, e não somente da pontuação de validação. A seleção do agente é, portanto, mais eficiente que a escolha da política por validação no SMAPE e competitiva no POCID.
+Se o melhor mecanismo de busca variasse por série e a validação identificasse essa escolha, a coluna \textit{política escolhida} captaria o ganho. A política escolhida por série na validação tem 22,17\% de SMAPE na média dos sete, atrás do CARTE, da aleatória e da UCB, e à frente apenas da gulosa. No POCID, tem o maior valor na média dos sete, 54,68\%, mas fica em 56,17\% no agregado, abaixo do CARTE. Na escolha por validação, a UCB é selecionada em 301 séries, a aleatória em 219 e a gulosa em 160. A escolha da política na validação não reproduz a vantagem do agente. O p bruto dessa comparação no SMAPE é 0,042, mas o valor corrigido é 0,127. A diferença entre o CARTE e a política escolhida é compatível com o uso do diagnóstico da série e do histórico de tentativas na escolha das estratégias, e não somente da pontuação de validação. A seleção do agente é, portanto, mais eficiente que a escolha da política por validação no SMAPE e competitiva no POCID.
 
 As buscas custam entre 0,13 e 5,76 s por série, contra 17,63 a 22,95 s do CARTE na execução representativa. A diferença é o custo das chamadas ao LLM. As buscas são mais baratas, mas não superam o CARTE de forma consistente. O custo adicional do CARTE corresponde à seleção feita pelo agente.
 

@@ -2,7 +2,7 @@
 
 \section{Considerações iniciais}
 
-Este capítulo descreve o método desenvolvido para a combinação dinâmica de previsões de séries temporais utilizando um agente baseado em grandes modelos de linguagem. O objetivo deste trabalho foi investigar e desenvolver um método de combinação de modelos para previsão de valores em séries temporais que integrasse abordagens lineares e não-lineares a partir de um conjunto diverso de modelos, incluindo métodos estatísticos e de aprendizagem de máquina, e que explorasse distintas representações a partir das transformações \textit{wavelet} e de Fourier, de modo a aumentar a diversidade do conjunto de preditores. Para a etapa de combinação, foi desenvolvido o CARTE (\textit{Context-Aware Reasoning for Time-series Ensembles}), um método que delega a um agente baseado em modelo de linguagem a construção e a seleção de uma estratégia de combinação para cada série, a partir do contexto da própria série e das evidências disponíveis em dados de validação, em substituição a uma regra fixa de ponderação aplicada indistintamente a todas as séries de um conjunto de dados.
+Este capítulo descreve o método desenvolvido para a combinação dinâmica de previsões de séries temporais utilizando um agente baseado em grandes modelos de linguagem. O objetivo deste trabalho foi investigar e desenvolver um método de combinação de modelos para previsão de valores em séries temporais que integrasse abordagens lineares e não-lineares a partir de um conjunto diverso de modelos, incluindo métodos estatísticos e de aprendizagem de máquina, e que explorasse distintas representações dos dados de modo a aumentar a diversidade do conjunto de preditores. Para a etapa de combinação, foi desenvolvido o CARTE (\textit{Context-Aware Reasoning for Time-series Ensembles}), um método que delega a um agente baseado em modelo de linguagem a construção e a seleção de uma estratégia de combinação para cada série, a partir do contexto da própria série e das evidências disponíveis em dados de validação, em substituição a uma regra fixa de ponderação aplicada indistintamente a todas as séries de um conjunto de dados.
 
 Para fins de reprodutibilidade, o código-fonte do método proposto, bem como resultados complementares aos apresentados nessa dissertação estão publicamente disponíveis no repositório: \url{https://github.com/lucas-castrow/carte}.
 
@@ -15,7 +15,7 @@ O restante deste capítulo está organizado da seguinte maneira. A Seção~\ref{
 
 Seja $\mathcal{D} = \{\mathcal{S}_i\}_{i=1}^{N}$ um conjunto de históricos de $N$ séries temporais univariadas, em que $\mathcal{S}_i = (x_{i,t})_{t=1}^{n_i}$ contém as $n_i$ observações disponíveis da série $i$ antes da janela de teste que terá os seus valores preditos. O índice $i$ identifica a série, enquanto $t$ indica a posição temporal de uma observação nessa série. Seja ainda $\mathcal{M} = \{M_j\}_{j=1}^{M}$ um conjunto fixo de $M$ métodos preditivos (ou \textit{pool} de preditores), identificados pelo índice $j$. Todos os métodos produzem previsões para um horizonte comum de $h$ observações.
 
-O conjunto de preditores $\mathcal{M}$ pode incluir métodos estatísticos, de aprendizagem de máquina e ingênuos, bem como variantes aplicadas a representações transformadas dos dados. A composição do \textit{pool} de preditores é uma escolha de projeto, de modo que o CARTE opera sobre as previsões fornecidas, sem exigir uma arquitetura ou seleção específica dos preditores. Para permitir a combinação, as previsões devem corresponder aos mesmos instantes e escala da variável-alvo.
+O conjunto de preditores $\mathcal{M}$ pode incluir métodos estatísticos, de aprendizagem de máquina e ingênuos, bem como variantes aplicadas a representações transformadas dos dados. A composição do \textit{pool} de preditores é uma escolha de projeto, de modo que o CARTE opera sobre as previsões fornecidas, sem exigir uma arquitetura ou seleção específica dos preditores. Para permitir a combinação, as previsões devem corresponder aos mesmos instantes e escala de valor da variável-alvo.
 
 Para cada série $i$, consideram-se três janelas de validação $w \in \{1,2,3\}$, e uma janela de teste posterior a elas. Seja $o_i^{(w)}$ a origem de previsão da janela de validação $w$, definida como o índice da última observação anterior a essa janela, com
 \[
@@ -25,7 +25,7 @@ Para cada série $i$, consideram-se três janelas de validação $w \in \{1,2,3\
     \qquad w \in \{1,2,3\}.
 \]
 
-O vetor de valores reais da janela de validação $w$ é
+O vetor de valores reais da janela de validação $w$ é definido por:
 \[
     \mathbf{y}_i^{(w)}
     =
@@ -90,23 +90,23 @@ Busca-se reduzir o erro dessa previsão em relação a $\mathbf{y}_i^{(\mathrm{t
 \]
 nas características observáveis do histórico $\mathcal{S}_i$ da própria série e na forma das previsões de teste dos preditores. Os valores reais da janela de teste, $\mathbf{y}_i^{(\mathrm{teste})}$, não são acessados durante a decisão. Nessa etapa, as previsões de teste são utilizadas apenas como evidência de forma; a aplicação final também as utiliza como entradas da combinação, mas nunca como alvo.
 
-A formulação permite selecionar estratégias de combinação distintas para diferentes séries, sem impor uma única função a todo o conjunto $\mathcal{D}$. No protocolo considerado, as três janelas de validação fornecem evidências sobre o desempenho dos preditores em um número limitado de períodos.
+A formulação permite selecionar estratégias de combinação distintas para diferentes séries, sem impor uma única função a todo o conjunto $\mathcal{D}$ de séries temporais. No protocolo considerado, as três janelas de validação fornecem evidências sobre o desempenho dos preditores em um número limitado de períodos.
 
 
 
 
 
 \section{Visão geral do CARTE} \label{sec:carte}
-Para solucionar o problema formulado na Seção~\ref{sec:formulacao}, foi proposto o método CARTE (\textit{Context-Aware Reasoning for Time-series Ensembles}). Para cada série $i$, o CARTE utiliza um agente baseado em modelo de linguagem para construir e selecionar uma estratégia de combinação que define a função $f_i$ aplicada às previsões de teste. A decisão não parte de um conjunto fixo de estratégias previamente definidas: o agente dispõe de ações que constroem pools, pesos e combinações, e o histórico de tentativas é formado pelas estratégias que ele efetivamente avalia.
+Para solucionar o problema formulado na Seção~\ref{sec:formulacao}, foi proposto o método CARTE (\textit{Context-Aware Reasoning for Time-series Ensembles}). Para cada série $i$ de um conjunto de dados, o CARTE utiliza um agente baseado em modelo de linguagem para construir e selecionar uma estratégia de combinação que define a função $f_i$ aplicada às previsões de teste. O agente não se limita a escolher entre estratégias prontas: ele constrói a estratégia por meio de ações que definem \textit{pools} de preditores, procedimentos de ponderação e regras de combinação.
 
-Essa escolha decorre da possibilidade de séries distintas se beneficiarem de estratégias distintas e da disponibilidade de apenas três janelas de validação por série, cada uma com $h$ observações. O agente não escreve nem ajusta pesos numericamente; as ações determinísticas calculam os pesos a partir dessas janelas. Sua decisão se apoia em um contexto específico da série, formado pelo perfil do histórico $\mathcal{S}_i$, pelo desempenho dos preditores nas janelas de validação, pelo diagnóstico interpretativo e pela forma das previsões dos modelos para a janela de teste. Assim, os valores reais da janela de teste não são disponibilizados ao agente.
+A construção de uma estratégia específica para cada série é motivada pela possibilidade de séries distintas se beneficiarem de diferentes combinações de preditores. Esse processo considera três janelas de validação por série, cada uma com $h$ observações. Para decidir quais ações executar, o agente utiliza um contexto específico da série composto pelo perfil do histórico $\mathcal{S}_i$, desempenho dos preditores nas janelas de validação, diagnóstico interpretativo e a forma das previsões na janela de teste.
 
 A execução do CARTE é dividida em duas macrofases, ilustradas na Figura~\ref{fig:carte_arquitetura}.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.72\textwidth]{images/proposta/carte_arquitetura.png}
-    \caption[Visão geral da arquitetura proposta.]{Visão geral do CARTE. O contexto é construído por série; o agente itera sobre ações de preparação e avaliação; a decisão final combina o líder de validação com uma condição sazonal determinística.}
+    \includegraphics[width=0.77\textwidth]{images/proposta/carte_arquitetura.png}
+    \caption[Visão geral da arquitetura proposta.]{Visão geral do CARTE. O contexto é construído por série; o agente itera sobre ações de preparação e avaliação; a decisão final mantém ou substitui o líder de validação por um candidato mais próximo da referência sazonal.}
     \label{fig:carte_arquitetura}
 \end{figure}
 
@@ -114,18 +114,18 @@ Na primeira macrofase, sem participação de modelo de linguagem, são construí
 
 Na segunda macrofase, executada de forma independente para cada série, o agente entra em um ciclo de raciocínio e ação. A cada turno, ele recebe o contexto da série, o histórico das tentativas já avaliadas, o líder de validação e as referências de pools e pesos criadas durante a execução. O agente escolhe uma ação determinística: ações de preparação, como selecionar um pool ou construir pesos, não produzem pontuação; ações de avaliação aplicam a estratégia proposta ao backtest das três janelas de validação e atualizam o histórico e o líder.
 
-Entre as ações disponíveis, o agente pode, por exemplo, selecionar um pool com os melhores preditores por SMAPE e atribuir pesos iguais aos melhores preditores em cada passo do horizonte, avaliando a combinação resultante. O ciclo utiliza um orçamento fixo de avaliações e turnos e termina quando esse orçamento se esgota. Ao final do orçamento, o líder é a tentativa de menor pontuação considerando dados de validação da série temporal.
+Entre as ações disponíveis, o agente pode, por exemplo, selecionar um pool com os melhores preditores de acordo com o SMAPE e atribuir pesos iguais aos melhores preditores em cada passo do horizonte, avaliando a combinação resultante. O ciclo utiliza um orçamento fixo de avaliações e turnos e termina quando esse orçamento se esgota. Ao final do orçamento, o líder é a tentativa de menor pontuação considerando dados de validação da série temporal.
 
 Após o ciclo, o CARTE seleciona candidatos de diferentes famílias entre as estratégias avaliadas. Quando as condições sazonais são satisfeitas, o líder pode ser substituído por um candidato mais próximo da referência sazonal ingênua. A decisão final é detalhada na Seção~\ref{subsec:decisao-final}.
 
 
-A estratégia escolhida determina a função $f_i$, aplicada às previsões de teste $\hat{\mathbf{y}}_{i,j}^{(\mathrm{teste})}$, para $j \in \{1,\dots,M\}$, produzindo a previsão final $\hat{\mathbf{y}}_i^{(\mathrm{comb})}$. Os valores reais da janela de teste são usados apenas depois da aplicação, para o cálculo das métricas de desempenho.
+A estratégia escolhida determina a função $f_i$, aplicada às previsões de teste $\hat{\mathbf{y}}_{i,j}^{(\mathrm{teste})}$, para $j \in \{1,\dots,M\}$, produzindo a previsão final $\hat{\mathbf{y}}_i^{(\mathrm{comb})}$. %Os valores reais da janela de teste são usados apenas depois da aplicação, para o cálculo das métricas de desempenho.
 
 
-O Algoritmo~\ref{alg:carte} apresenta a visão geral do método proposto. O mecanismo de pontuação é detalhado no Algoritmo~\ref{alg:pontuar}, e o diagnóstico interpretativo, no Algoritmo~\ref{alg:diagnostico}. A notação empregada é a da formulação da Seção~\ref{sec:formulacao}, complementada por: $\mathbf{z}_i$, o perfil da série $\mathcal{S}_i$; $\mathcal{E}_i$, a avaliação do pool de preditores nas janelas de validação; $\mathcal{C}_i$, o diagnóstico interpretativo; $\mathcal{F}_i$, a representação da forma das previsões entregue ao agente, com o último trecho real de validação e as previsões de teste normalizadas por vetor; $\mathcal{G}_i$, a representação da forma usada na decisão final, com escala comum, referência sazonal e características dos candidatos; $\mathcal{H}_i$, o histórico de tentativas da série $i$, formado por pares $(s, \text{score}_i(s))$; $\mathcal{M}_{i,s}^{(w)}$ e $\mathbf{p}_{i,s}^{(w)}$, o subconjunto de preditores e os pesos usados por $s$ na janela $w$; $\ell_i$, o líder de validação; $\mathcal{K}_i$, a shortlist de famílias de estratégias; $d_i(s)$, a distância entre a previsão de teste de $s$ e a referência sazonal ingênua; $s_i^{\star}$, o candidato da shortlist com menor distância sazonal; $c_i$, a estratégia final escolhida; $\text{margem}$, a margem fixa para troca do líder; $\mathcal{A}$, o conjunto de ações disponíveis; e $\hat{\mathbf{Y}}_i^{(\mathrm{teste})}$, a coleção das previsões de teste dos $M$ preditores. Em cada iteração, o agente responde exclusivamente com um \textit{Thought}, uma \textit{Action} e uma \textit{Action Input}. O ciclo usa um orçamento fixo de avaliações e de turnos e termina quando esse orçamento se esgota.
+O Algoritmo~\ref{alg:carte} apresenta a visão geral do método proposto. O mecanismo de pontuação é detalhado no Algoritmo~\ref{alg:pontuar}, e o diagnóstico interpretativo, no Algoritmo~\ref{alg:diagnostico}. Além da notação da Seção~\ref{sec:formulacao}, o capítulo usa $\mathbf{z}_i$ para o perfil, $\mathcal{E}_i$ para a avaliação do pool, $\mathcal{C}_i$ para o diagnóstico, $\mathcal{F}_i$ para a forma das previsões entregue ao agente, $\mathcal{H}_i$ para o histórico de tentativas e $\ell_i$ para o líder de validação. Os símbolos $\mathcal{M}_{i,s}^{(w)}$ e $\mathbf{p}_{i,s}^{(w)}$ são definidos na Seção~\ref{sec:pontuacao}; $\mathcal{K}_i$, $d_i(s)$, $s_i^{\star}$ e $c_i$ são definidos na Seção~\ref{subsec:decisao-final}. As ações disponíveis e a coleção de previsões de teste são denotadas por $\mathcal{A}$ e $\hat{\mathbf{Y}}_i^{(\mathrm{teste})}$. Em cada iteração, o agente responde com um \textit{Thought}, uma \textit{Action} e uma \textit{Action Input}; o ciclo termina quando o orçamento de avaliações e turnos se esgota.
 
 \begin{algorithm}[H]
-\footnotesize
+%\footnotesize
 \caption{CARTE: visão geral do método proposto}
 \label{alg:carte}
 \Entrada{$\mathcal{D}=\{\mathcal{S}_i\}_{i=1}^{N}$; $\mathcal{M}=\{M_j\}_{j=1}^{M}$;
@@ -174,7 +174,6 @@ O Algoritmo~\ref{alg:carte} apresenta a visão geral do método proposto. O meca
   \If{$\mathcal{H}_i = \emptyset$}{
     registrar falha da série; \textbf{continuar}
   }
-  $\mathcal{G}_i \gets \Act{FormaPrevisaoDecisao}(i)$
   $\mathcal{K}_i \gets \Act{ShortlistFamilias}(\mathcal{H}_i)$
   \eIf{$\mathcal{K}_i = \emptyset$}{
     $c_i \gets \ell_i$
@@ -187,7 +186,7 @@ O Algoritmo~\ref{alg:carte} apresenta a visão geral do método proposto. O meca
         $|\mathcal{K}_i| \geq 2$}{
       $s_i^{\star} \gets \arg\min_{s \in \mathcal{K}_i:\, d_i(s)\ \text{definida}} d_i(s)$
       \If{$d_i(\ell_i)$ \textbf{e} $d_i(s_i^{\star})$ definidos \textbf{e}
-          $d_i(\ell_i) - d_i(s_i^{\star}) > \text{margem}$}{
+          $d_i(\ell_i) - d_i(s_i^{\star}) > 0{,}10$}{
         $c_i \gets s_i^{\star}$
       }
     }
@@ -205,7 +204,7 @@ O Algoritmo~\ref{alg:carte} apresenta a visão geral do método proposto. O meca
 Caso o ciclo termine sem nenhuma estratégia avaliada, a série é registrada como falha e não produz previsão combinada.
 
 \begin{algorithm}[H]
-\footnotesize
+%\footnotesize
 \caption{Mecanismo de pontuação de estratégias}
 \label{alg:pontuar}
 \Entrada{Série $i$; estratégia $s$; janelas de validação}
@@ -247,7 +246,7 @@ Os pesos $\alpha_w$ são fixos e priorizam a janela mais recente. O POCID é rep
 
 \begin{algorithm}[H]
 \caption{Diagnóstico interpretativo}
-\footnotesize
+%\footnotesize
 \label{alg:diagnostico}
 \Entrada{Perfil $\mathbf{z}_i$; avaliação do conjunto de preditores $\mathcal{E}_i$}
 \Saida{Diagnóstico $\mathcal{C}_i$}
@@ -340,14 +339,14 @@ A medida POCID não é utilizada para o cálculo da pontuação. Por medir acert
 
 O ajuste dos pesos e a seleção dos preditores seguem procedimentos distintos na avaliação de cada janela. Para estratégias cujos pesos $\mathbf{p}_{i,s}^{(w)}$ dependem dos dados, o ajuste utiliza apenas as janelas anteriores à janela $w$, empregando-se pesos uniformes na primeira janela. Para estratégias cujo subconjunto de preditores depende dos dados, a seleção segue um esquema \textit{leave-one-out} entre janelas: o subconjunto utilizado na janela $w$ é determinado pelas demais janelas de validação, excluindo-se $w$. Estratégias com subconjunto e pesos fixos são avaliadas diretamente nas três janelas, sem recalcular esses componentes. Como a seleção pode utilizar janelas posteriores àquela avaliada e o agente consulta os resultados de validação para propor novas tentativas, essa pontuação orienta a busca, mas está sujeita ao sobreajuste às janelas de validação. A avaliação final é realizada na janela de teste, cujos valores reais não participam dessa busca.
 
-O mecanismo é específico da série: cada série possui seu próprio histórico, seu próprio líder e sua própria pontuação. A comparabilidade entre séries proporcionada pela razão de SMAPE é uma propriedade descritiva, usada para relatar os resultados. Ela não é empregada como evidência na decisão.
+O mecanismo é específico da série, dado que cada série possui seu próprio histórico, seu próprio líder e sua própria pontuação. A comparabilidade entre séries proporcionada pela razão de SMAPE é uma propriedade descritiva, usada para relatar os resultados. Ela não é empregada como evidência na decisão.
 
 
 
 
 \section{Contexto por série} \label{sec:diagnostico}
 
-Antes de o agente propor qualquer estratégia de combinação para a série $i$, o CARTE constrói um contexto específico dessa série, sem participação de modelo de linguagem. Esse contexto reúne o perfil $\mathbf{z}_i$ do histórico $\mathcal{S}_i$; a avaliação $\mathcal{E}_i$ do desempenho dos preditores nas janelas de validação; o diagnóstico interpretativo $\mathcal{C}_i$; e a representação $\mathcal{F}_i$ da forma das previsões entregue ao agente. O perfil, a avaliação e o diagnóstico são calculados antes do ciclo; a representação $\mathcal{F}_i$ é derivada das mesmas previsões e entregue ao agente a cada turno. Após o ciclo, uma segunda visão da forma das previsões, $\mathcal{G}_i$, é construída para a decisão final, com escala comum, referência sazonal e características dos candidatos. No contexto do turno, as quatro representações correspondem aos blocos \texttt{series\_profile}, \texttt{model\_pool}, \texttt{diagnosis} e \texttt{forecast\_shape}, registrados na Tabela~\ref{tab:blocos_contexto}. Nenhuma delas utiliza os valores reais da janela de teste.
+Antes do ciclo, o CARTE constrói o perfil $\mathbf{z}_i$ do histórico, a avaliação $\mathcal{E}_i$ do pool, o diagnóstico $\mathcal{C}_i$ e a representação da forma das previsões. O perfil, a avaliação e o diagnóstico são calculados uma vez; a forma das previsões é derivada das mesmas previsões e entregue ao agente a cada turno. Após o ciclo, uma segunda representação da forma é usada na decisão final, com escala comum e referência sazonal. No prompt, as quatro representações aparecem nos blocos \texttt{series\_profile}, \texttt{model\_pool}, \texttt{diagnosis} e \texttt{forecast\_shape}, registrados na Tabela~\ref{tab:blocos_contexto}. Nenhuma delas utiliza os valores reais da janela de teste.
 
 \subsection{Perfil da série}
 
@@ -355,7 +354,7 @@ O perfil $\mathbf{z}_i$ é calculado apenas sobre o trecho do histórico $\mathc
 
 O período sazonal $p_i$ é resolvido em três níveis: um valor explicitamente definido para o conjunto de dados; a frequência declarada da série; e, na ausência de ambos, o horizonte de previsão, limitado a $12$ observações. O perfil registra o período adotado, sua origem e o método de decomposição empregado, que indica se o STL foi aplicado ou se houve recurso à tendência linear.
 
-A decomposição da série em tendência, sazonalidade e resíduo é feita por STL quando o histórico contém pelo menos dois ciclos completos do período adotado; caso contrário, o perfil recorre a uma tendência linear e registra força sazonal nula. O período usado na decomposição é limitado para que o STL disponha de ao menos dois ciclos, e o período declarado é preservado à parte quando não cabe no histórico. A partir dessa decomposição são calculadas a força de tendência e a força de sazonalidade, ambas normalizadas no intervalo $[0,1]$, além da direção da tendência e da mudança relativa entre o início e o fim do histórico. Também compõem o perfil o veredito de estacionariedade obtido por testes ADF e KPSS, o percentual de observações atípicas identificadas por escore $z$, a autocorrelação de primeira ordem, a autocorrelação no período sazonal, a entropia espectral, o expoente de Hurst, o coeficiente de variação e um indicador de cruzamentos por zero.
+A decomposição da série em tendência, sazonalidade e resíduo é feita por STL quando o histórico contém pelo menos dois ciclos completos do período adotado; caso contrário, o perfil recorre a uma tendência linear e registra força sazonal nula. O período usado na decomposição é limitado para que o STL disponha de ao menos dois ciclos, e o período declarado é preservado à parte quando não cabe no histórico. A partir dessa decomposição são calculadas a força de tendência e a força de sazonalidade, ambas normalizadas no intervalo $[0,1]$, além da direção da tendência e da mudança relativa entre o início e o fim do histórico. Também compõem o perfil o veredito de estacionariedade obtido por testes ADF e KPSS, o percentual de observações atípicas identificadas por score $z$, a autocorrelação de primeira ordem, a autocorrelação no período sazonal, a entropia espectral, o expoente de Hurst, o coeficiente de variação e um indicador de cruzamentos por zero.
 
 O perfil completo, incluindo as características descritivas calculadas para a série, é registrado para auditoria. O agente recebe uma versão resumida, restrita aos campos que informam uma decisão de combinação: escala, período, forças de tendência e sazonalidade, método de decomposição, campeões de tendência e sazonalidade, estacionariedade, outliers, autocorrelações, entropia, coeficiente de variação, cruzamentos por zero e um marcador de disponibilidade de \textit{catch22}. A versão resumida evita que o contexto do turno seja dominado por dezenas de números que não se traduzem em uma escolha de pool ou de ponderação.
 
@@ -390,17 +389,17 @@ A previsibilidade é determinada pela entropia espectral. Entropia alta ($\geq 0
 
 A indicação de combinação nasce do cruzamento entre a estabilidade do \textit{ranking}, medida por $\tau$, e a dispersão relativa de erro entre os preditores. Quando $\tau<0{,}3$, o \textit{ranking} é pouco estável e a indicação é de combinação robusta, menos sensível à escolha exata de pesos; quando a dispersão é pelo menos $0{,}5$ e $\tau\geq0{,}5$, a indicação é de combinação seletiva, restrita a um subconjunto; quando a dispersão é pelo menos $0{,}3$, a indicação é de combinação ponderada; fora desses casos, a indicação é de uso do conjunto completo, sem seleção ou ponderação adicional.
 
-Por fim, o diagnóstico reúne até três riscos, construídos a partir de condições independentes: instabilidade do \textit{ranking} entre janelas; existência de algum grupo de preditores com erro correlacionado; previsibilidade baixa, sob o risco de que pesos ajustados a uma série próxima do ruído resultem em sobreajuste; e a limitação de haver apenas três janelas de validação para fundamentar qualquer estimativa. Como a lista é truncada nos três primeiros, o risco das três janelas entra quando os demais não o deslocam. As categorias e os riscos são sintetizados em uma narrativa textual curta, entregue ao agente como leitura qualitativa e não como regra.
+Por fim, o diagnóstico reúne até três riscos: instabilidade do \textit{ranking}, redundância entre preditores e sobreajuste por previsibilidade baixa. A limitação das três janelas de validação é incluída quando há espaço, pois a lista é truncada nos três primeiros. As categorias e os riscos são resumidos em uma narrativa curta, entregue ao agente como leitura qualitativa.
 
 \subsection{Forma das previsões}
 
-A forma das previsões é usada em dois momentos, com recortes distintos. Durante o ciclo, o agente recebe uma representação $\mathcal{F}_i$ construída para comparar trajetórias sem revelar o alvo. Após o ciclo, a decisão final usa uma representação $\mathcal{G}_i$, com escala comum e referência sazonal, para calcular as distâncias e as características de plausibilidade dos candidatos. Ambas derivam das previsões de teste e da última janela de validação; nenhuma acessa $\mathbf{y}_i^{(\mathrm{teste})}$.
+A forma das previsões é usada em dois momentos. Durante o ciclo, o agente recebe uma representação construída para comparar trajetórias sem revelar o alvo. Após o ciclo, a decisão final usa outra representação, com escala comum e referência sazonal, para calcular as distâncias e a plausibilidade dos candidatos. Ambas derivam das previsões de teste e da última janela de validação; nenhuma acessa $\mathbf{y}_i^{(\mathrm{teste})}$.
 
-No ciclo, $\mathcal{F}_i$ normaliza o vetor de valores reais da última janela de validação por escore $z$ e resume cada previsão de teste por inclinação, volatilidade e posição do último passo, além do SMAPE das janelas de validação e do grupo de correlação formado a partir das previsões de teste. Para os preditores selecionados, inclui os vetores de previsão de teste normalizados por escore $z$ e a previsão correspondente na última janela de validação. O agente recebe os vetores detalhados dos preditores de melhor desempenho na última janela e de até um representante de cada grupo correlacionado, as correlações par a par entre esses preditores e a dispersão média entre os modelos. A normalização por vetor preserva a forma e remove a escala; a comparação de nível é feita dentro de cada trajetória.
+No ciclo, essa representação normaliza o vetor de valores reais da última janela de validação por score $z$ e resume cada previsão de teste por inclinação, volatilidade e posição do último passo, além do SMAPE das janelas de validação e do grupo de correlação formado a partir das previsões de teste. Para os preditores selecionados, inclui os vetores de previsão de teste normalizados por score $z$ e a previsão correspondente na última janela de validação. O agente recebe os vetores detalhados dos preditores de melhor desempenho na última janela e de até um representante de cada grupo correlacionado, as correlações par a par entre esses preditores e a dispersão média entre os modelos. A normalização por vetor preserva a forma e remove a escala.
 
-Na decisão final, $\mathcal{G}_i$ usa uma escala comum, o desvio-padrão do trecho recente do histórico, com fallback para o desvio-padrão de todo o histórico e, se ainda inválido, para o maior valor absoluto entre a última observação e a unidade. Para o conjunto de preditores, $\mathcal{G}_i$ inclui a mediana das previsões de teste em cada passo do horizonte, uma banda entre os quantis inferior e superior e uma medida de dispersão entre os modelos, além do último trecho do histórico na mesma escala. A partir de $\mathcal{G}_i$, calculam-se para cada previsão candidata o nível no primeiro passo do horizonte, a inclinação média, a amplitude, a volatilidade, a distância ao último valor observado, a distância à referência sazonal ingênua, a distância à mediana do pool e a fração de pontos fora da banda de previsões do pool.
+Na decisão final, a segunda representação usa uma escala comum, o desvio-padrão do trecho recente do histórico, com fallback para o desvio-padrão de todo o histórico e, se ainda inválido, para o maior valor absoluto entre a última observação e a unidade. Para o conjunto de preditores, essa representação inclui a mediana das previsões de teste em cada passo do horizonte, uma banda entre os quantis inferior e superior e uma medida de dispersão entre os modelos, além do último trecho do histórico na mesma escala. A partir dela, calculam-se para cada previsão candidata o nível no primeiro passo do horizonte, a inclinação média, a amplitude, a volatilidade, a distância ao último valor observado, a distância à referência sazonal ingênua, a distância à mediana do pool e a fração de pontos fora da banda de previsões do pool.
 
-A referência sazonal ingênua é construída pela repetição do último ciclo do histórico até o horizonte $h$, quando o período sazonal é válido e o histórico contém ao menos um ciclo completo; caso contrário, a distância sazonal não é definida. As características de $\mathcal{G}_i$ permitem comparar a plausibilidade das trajetórias sem consultar o valor real de teste. A representação $\mathcal{F}_i$ é usada durante o ciclo como evidência de forma para o agente escolher pools e ponderações; $\mathcal{G}_i$ é usada após o ciclo pela condição determinística que decide entre o líder de validação e um candidato da shortlist, descrita na Seção~\ref{subsec:decisao-final}. Em nenhum dos dois usos o vetor $\mathbf{y}_i^{(\mathrm{teste})}$ é acessado.
+A referência sazonal ingênua é construída pela repetição do último ciclo do histórico até o horizonte $h$, quando o período sazonal é válido e o histórico contém ao menos um ciclo completo; caso contrário, a distância sazonal não é definida. As características dessa representação permitem comparar a plausibilidade das trajetórias sem consultar o valor real de teste. A representação do ciclo é usada como evidência de forma para o agente escolher pools e ponderações; a representação da decisão final é usada após o ciclo pela condição determinística que decide entre o líder de validação e um candidato da shortlist, descrita na Seção~\ref{subsec:decisao-final}. Em nenhum dos dois usos o vetor $\mathbf{y}_i^{(\mathrm{teste})}$ é acessado.
 
 
 \section{Agente combinador} \label{sec:agente}
@@ -411,18 +410,18 @@ Com o contexto da série já construído, o agente inicia a busca por uma estrat
 
 O agente opera sobre um conjunto fechado de ações determinísticas, implementadas como funções convencionais, sem participação de modelo de linguagem em sua execução. O agente interage com elas exclusivamente pelo nome da ação e pelos argumentos fornecidos em sua \textit{Action Input}. Ele nunca escreve valores numéricos de previsão, pesos ou métricas: as ações calculam esses valores, e o agente recebe identificadores e resumos.
 
-As ações de preparação dividem-se em dois grupos. As ações de seleção de pool produzem um subconjunto de $\mathcal{M}$, referenciado por um identificador que pode ser usado como argumento de ações posteriores. As ações de seleção oferecidas são a seleção dos $k$ preditores de menor erro segundo uma métrica e um conjunto de janelas indicados pelo agente; a seleção dos $k$ preditores mais estáveis, que combina a posição média no \textit{ranking} com sua variação entre janelas; e a seleção gulosa, que adiciona iterativamente o preditor que mais reduz o erro da média corrente. O valor de $k$ e a métrica são escolhas do agente; a seleção por erro também aceita um conjunto de janelas.
+As ações de preparação dividem-se em dois grupos. As ações de seleção de pool produzem um subconjunto de $\mathcal{M}$. Há três ações: selecionar os $k$ preditores de menor erro; selecionar os $k$ mais estáveis; e selecionar de forma gulosa, acrescentando o preditor que mais reduz o erro da média corrente. O agente escolhe $k$, a métrica e, na primeira ação, as janelas.
 
-As ações de cálculo de pesos produzem um vetor de pesos sobre um pool, também referenciado por um identificador. As ações de pesos oferecidas são o peso pelo erro inverso, o peso pela tendência do erro ao longo das janelas, o peso pelo melhor preditor em cada passo do horizonte, o peso pela média dos melhores preditores em cada passo, o peso pela contagem de seleções da busca gulosa e o peso pelo meta-modelo. A ação de peso por top-k em cada passo do horizonte atribui peso igual aos $k$ preditores de menor erro naquele passo e zero aos demais, produzindo uma matriz de pesos de ordem $|\mathcal{M}_{i,s}^{(w)}| \times h$. O agente escolhe $k$ e a métrica. Essa ação permite que preditores diferentes sejam usados em passos diferentes do horizonte, quando o melhor preditor muda ao longo dele.
+As ações de pesos produzem pesos sobre um pool. As opções são erro inverso, tendência do erro, melhor preditor por passo, média dos $k$ melhores por passo, busca gulosa e meta-modelo. A ação por passo atribui peso igual aos $k$ melhores em cada passo e zero aos demais, produzindo pesos por modelo e por passo. O agente escolhe $k$ e a métrica.
 
 Uma rota possível, e não obrigatória, combina a seleção dos $k$ melhores preditores, a ponderação pela média dos $k$ melhores em cada passo do horizonte e a avaliação da combinação ponderada. A rota é apresentada ao agente como exemplo de composição de ações, não como receita a ser seguida. O agente pode avaliar diretamente uma média, uma mediana, uma média aparada, uma combinação ponderada por um método de pesos ou um DBA sobre um pool fixo, sem passar por ações de preparação.
 
-A ação de avaliação é a única por meio da qual uma estratégia passa a integrar o histórico $\mathcal{H}_i$. Ela monta a estratégia especificada, executa o procedimento de \textit{backtest} descrito na Seção~\ref{sec:pontuacao} e devolve ao agente a posição da tentativa no histórico, a pontuação obtida e o RMSE por janela. Os métodos de combinação disponibilizados por essa ação são a média, a mediana, a média aparada, a combinação ponderada e o DBA; toda combinação usa pelo menos dois preditores. O subconjunto e, quando aplicável, os pesos, são informados como argumentos, por identificador de pool ou por lista de modelos; os pesos podem ser um identificador ou o nome de um método. Se a estratégia já tiver sido avaliada, a ação devolve a tentativa existente e sinaliza que não houve nova tentativa, evitando duplicatas no histórico.
+A ação de avaliação é a única que insere uma estratégia no histórico. Ela monta a estratégia, executa o \textit{backtest} e devolve a posição, a pontuação e o RMSE por janela. Os métodos disponíveis são média, mediana, média aparada, combinação ponderada e DBA, sempre com pelo menos dois preditores. O pool pode ser indicado por identificador ou lista de modelos; os pesos, por identificador ou nome de método. Estratégias repetidas não geram nova tentativa.
 
 A Tabela~\ref{tab:acoes_carte} reúne as ações determinísticas do CARTE, o identificador correspondente na implementação e uma descrição. As ações são agrupadas pela função que desempenham.
 
 \begin{table}[H]
-\small
+\footnotesize
 \centering
 \caption{Ações determinísticas do CARTE.}
 \label{tab:acoes_carte}
@@ -444,7 +443,7 @@ Avaliação de estratégia & \texttt{evaluate\_strategy} & Monta, executa o \tex
 \end{tabular}
 \end{table}
 
-A ação de peso pelo meta-modelo cria um identificador de pesos sobre o pool indicado. No escopo de série, ajusta o modelo às janelas da própria série, com fallback para softmax quando a amostra é insuficiente; no escopo de conjunto, usa um modelo treinado nas demais séries e só fica disponível quando o conjunto tem séries suficientes.
+A ação de peso pelo meta-modelo cria um identificador de pesos. No escopo de conjunto, usa um modelo treinado nas demais séries e só fica disponível quando há séries suficientes. No escopo de série, usa um meta-modelo simples; com apenas três janelas, recorre ao softmax do erro.
 
 Além das ações, o agente pode nomear métodos de pesos na avaliação. A Tabela~\ref{tab:metodos_pesos} registra a correspondência entre o nome usado no texto e o identificador empregado na implementação. A ação \texttt{weights\_meta\_model} permite escolher o escopo de série ou de conjunto; os nomes \texttt{feature\_based} e \texttt{pooled\_meta\_model} correspondem aos dois escopos e também são aceitos pela avaliação. As ações de seleção usam RMSE por padrão e aceitam SMAPE como alternativa. As ações de pesos que ajustam a partir das janelas recebem uma métrica de erro; quando o agente especifica SMAPE, esse valor é usado no ajuste.
 
@@ -463,35 +462,35 @@ Tendência do erro & \texttt{error\_trend} \\
 Melhor preditor por passo & \texttt{best\_per\_horizon} \\
 Média dos $k$ melhores por passo & \texttt{topk\_per\_horizon} \\
 Busca gulosa & \texttt{forward} \\
-Meta-modelo ajustado à série & \texttt{feature\_based} \\
+Meta-modelo de série (softmax com três janelas) & \texttt{feature\_based} \\
 Meta-modelo entre séries & \texttt{pooled\_meta\_model} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-O método \texttt{pooled\_meta\_model} só está disponível quando o conjunto tem séries suficientes para treinar o meta-modelo entre séries. O nome \texttt{feature\_based} corresponde ao escopo de série do mesmo meta-modelo, e \texttt{meta\_model} é um atalho para \texttt{pooled\_meta\_model}.
+O método \texttt{pooled\_meta\_model} só está disponível quando o conjunto tem séries suficientes para treinar o meta-modelo entre séries. O nome \texttt{feature\_based} corresponde ao escopo de série, que com três janelas recorre ao softmax do erro; \texttt{meta\_model} é um atalho para \texttt{pooled\_meta\_model}.
 
 \subsection{Ciclo de raciocínio e ação}
 
-O agente é implementado sobre um modelo de linguagem de peso aberto, executado localmente, operando segundo o paradigma ReAct discutido na Seção~\ref{subsec:react}. A cada iteração, ele recebe um conjunto de informações textuais sobre o estado atual da decisão e deve produzir, em resposta, exatamente três linhas: um \textit{Thought}, em que verbaliza seu raciocínio sobre o que fazer a seguir; uma \textit{Action}, que identifica qual ação deseja invocar; e uma \textit{Action Input}, que especifica os argumentos dessa ação. Nenhum conteúdo além dessas três linhas é aceito como parte da decisão do agente.
+O agente é implementado sobre um modelo de linguagem de peso aberto, executado localmente, operando segundo o paradigma ReAct discutido na Seção~\ref{subsec:react}. A cada iteração, ele recebe um conjunto de informações textuais sobre o estado atual da decisão e deve produzir um \textit{Thought}, em que verbaliza seu raciocínio sobre o que fazer a seguir; uma \textit{Action}, que identifica qual ação deseja invocar; e uma \textit{Action Input}, que especifica os argumentos dessa ação. O formato esperado é de três linhas.
 
 O texto fornecido ao agente combina uma parte fixa e uma parte que se atualiza a cada turno. A parte fixa estabelece o papel do agente, o conjunto de ações disponível, o formato de saída exigido, um procedimento de raciocínio em quatro passos, pontos de partida clássicos e diretrizes práticas. Entre as diretrizes estão a exigência de que cada hipótese seja motivada por uma característica observável da série, como tendência, sazonalidade, estacionariedade, dispersão ou estabilidade do \textit{ranking}; o uso da forma das previsões como evidência para a escolha de modelos e pools; e a recomendação de testar um tipo diferente de estratégia quando duas tentativas diferem pouco.
 
-O prompt organiza o contexto em blocos. A Tabela~\ref{tab:blocos_contexto} registra o nome usado no texto, a tag XML correspondente e o conteúdo de cada bloco, indicando também se ele é fixo para a série ou atualizado a cada turno. O bloco de diagnóstico do líder informa a pontuação do líder, a distância para o vice-líder e um veredito de separabilidade estatística entre os dois. O veredito é calculado a partir das pontuações por janela e dos resíduos de validação e é apresentado apenas como informação; ele é evidência para o agente, não uma regra de parada e não participa da decisão final.
+O prompt organiza o contexto em blocos. A Tabela~\ref{tab:blocos_contexto} registra o nome usado no texto, a tag XML correspondente e o conteúdo de cada bloco, indicando também se ele é fixo para a série ou atualizado a cada turno.
 
 \begin{table}[H]
-\small
+\footnotesize
 \centering
 \caption{Blocos do contexto entregue ao agente.}
 \label{tab:blocos_contexto}
-\begin{tabular}{@{}p{3.4cm}p{3.8cm}p{6.8cm}@{}}
+\begin{tabular}{@{}p{2.2cm}p{3cm}p{9cm}@{}}
 \toprule
 \textbf{Bloco} & \textbf{Tag no prompt} & \textbf{Conteúdo e atualização} \\
 \midrule
 Perfil da série & \texttt{series\_profile} & Resumo do perfil: escala, período, forças de tendência e sazonalidade, método de decomposição, campeões, estacionariedade, outliers, autocorrelações e entropia. Fixo. \\
 Pool de modelos & \texttt{model\_pool} & Tabela de erro, melhor preditor por janela, estabilidade do \textit{ranking} e grupos de erro correlacionado. Fixo. \\
 Diagnóstico & \texttt{diagnosis} & Regime, previsibilidade, indicação de combinação, riscos e narrativa. Fixo. \\
-Forma das previsões & \texttt{forecast\_shape} & Último real de validação e previsões de teste em escore $z$ por vetor; SMAPE por janela, inclinação, volatilidade, grupos de correlação, vetores detalhados, correlações par a par e dispersão. Fixo. \\
+Forma das previsões & \texttt{forecast\_shape} & Último real de validação e previsões de teste em score $z$ por vetor; SMAPE por janela, inclinação, volatilidade, grupos de correlação, vetores detalhados, correlações par a par e dispersão. Fixo. \\
 Histórico de tentativas & \texttt{attempt\_history} & Até as dez melhores tentativas, ordenadas por pontuação, com a justificativa registrada. Variável. \\
 Diagnóstico do líder & \texttt{leader\_diagnostics} & Líder, margem para o vice-líder e veredito de separabilidade estatística. Variável. \\
 Identificadores & \texttt{handles} & Pools e pesos criados durante a execução, com concentração. Variável. \\
@@ -504,6 +503,8 @@ Orçamento & \texttt{budget} & Avaliações e turnos restantes; avisos de identi
 \bottomrule
 \end{tabular}
 \end{table}
+
+O bloco de diagnóstico do líder informa a pontuação do líder, a distância para o vice-líder e um veredito de separabilidade estatística entre os dois. O veredito é calculado a partir das pontuações por janela e dos resíduos de validação e é apresentado apenas como informação; ele é evidência para o agente, não uma regra de parada e não participa da decisão final.
 
 A resposta do agente passa por uma etapa de validação antes de qualquer ação ser executada. Caso o nome da ação não exista no conjunto disponível, ou caso os argumentos fornecidos não sejam válidos para a ação solicitada, uma mensagem de erro estruturada é devolvida ao agente, que pode corrigir sua próxima resposta a partir dela. Uma resposta que viola o formato de três linhas é tratada como decisão mal formada, consome um turno e devolve um lembrete do formato exigido. Falhas de comunicação com o modelo, como resposta vazia ou erro transitório de conexão, não representam uma decisão do agente e são reexecutadas sem consumir o orçamento de avaliações.
 
@@ -530,9 +531,11 @@ A decisão final parte do líder de validação $\ell_i$, definido ao término d
 
 Inicialmente, constrói-se uma lista de candidatos $\mathcal{K}_i$ a partir do histórico $\mathcal{H}_i$. As estratégias são ordenadas pela pontuação da Equação~\eqref{eq:score} e agrupadas pelo método de agregação. As estratégias ponderadas são subdivididas pelo método de cálculo dos pesos, preservando, por exemplo, a ponderação pelos $k$ melhores preditores por passo como uma família própria.
 
-Para cada família, seleciona-se a estratégia de menor pontuação cuja previsão de teste satisfaça os critérios de admissibilidade: apresentar valores finitos, respeitar o limite de magnitude estabelecido a partir do histórico recente e não duplicar uma trajetória já incluída na lista. O limite de magnitude é cem vezes o maior valor entre o último valor observado, o desvio-padrão recente e a unidade. A duplicata é identificada por trajetórias quase idênticas ou por correlação acima de $0{,}9999$ com a mesma forma padronizada. A lista é limitada a um número predefinido de candidatos. Quando o líder não integra a lista e há candidatos admissíveis, adota-se como líder efetivo o primeiro candidato admissível da lista, registrando-se a substituição. Se a lista for vazia, mantém-se o líder e registra-se o caso.
+Para cada família, seleciona-se a estratégia de menor pontuação com previsão admissível. São três critérios: pelo menos um valor finito, magnitude até cem vezes o maior valor absoluto entre o último valor observado, o desvio-padrão recente e a unidade, e não duplicar uma trajetória já aceita. A lista é limitada a dez candidatos. Se o líder não estiver na lista, usa-se o primeiro candidato admissível; se a lista estiver vazia, mantém-se o líder.
 
 A comparação sazonal é realizada quando há pelo menos dois candidatos e a série satisfaz três condições: força sazonal maior ou igual a $0{,}5$, período sazonal $p_i \geq 2$ e histórico com pelo menos dez ciclos completos, isto é, $n_i \geq 10p_i$. Quando essas condições não são satisfeitas, mantém-se o líder efetivo.
+
+Em séries com sazonalidade forte, a previsão sazonal ingênua é um benchmark simples \citep{hyndman2021fpp3}. Como a seleção do melhor modelo em amostras pequenas é incerta \citep{hansen2011model}, e combinações com pesos estimados não garantem ganho sobre alternativas simples \citep{claeskens2016forecast}, o CARTE usa a proximidade à referência sazonal como controle de plausibilidade, não como critério de erro.
 
 
 Quando a comparação é aplicável, constrói-se uma referência sazonal ingênua $\mathbf{q}_i \in \mathbb{R}^{h}$ pela repetição do último ciclo do histórico:
@@ -554,7 +557,7 @@ Para cada candidato $s \in \mathcal{K}_i$, calcula-se a distância entre sua pre
     \right|,
 \]
 em que $\sigma_i$ é o desvio-padrão do trecho recente do histórico, com comprimento $\max(2,\min(n_i,\max(2p_i,2h,2)))$. Se esse desvio-padrão for nulo ou inválido, utiliza-se o desvio-padrão de todo o histórico. Persistindo a condição, adota-se
-$\sigma_i=\max(|x_{i,n_i}|,1)$. Na implementação, a média é calculada sobre os passos com previsão finita.
+$\sigma_i=\max(|x_{i,n_i}|,1)$. A fórmula supõe todos os passos finitos; na implementação, a média ignora passos não finitos.
 
 Seja $s_i^{\star}$ o candidato com a menor distância à referência sazonal entre os candidatos com distância definida:
 \[
@@ -562,7 +565,8 @@ Seja $s_i^{\star}$ o candidato com a menor distância à referência sazonal ent
     =
     \arg\min_{s \in \mathcal{K}_i} d_i(s).
 \]
-A estratégia final $c_i$ é definida por
+
+O mínimo é tomado apenas entre os candidatos $s$ para os quais $d_i(s)$ está definida. A estratégia final $c_i$ é definida por
 \[
     c_i =
     \begin{cases}
@@ -577,7 +581,7 @@ Nessa expressão, $\ell_i$ representa o líder efetivo após a verificação de 
 
 Os limiares de força sazonal ($0{,}5$), comprimento mínimo do histórico ($10$ ciclos) e margem de substituição ($0{,}10$) são fixos.
 
-A estratégia escolhida pode apresentar pontuação de validação pior que a do líder original. Essa possibilidade decorre da hipótese de que, nas condições estabelecidas, a proximidade à referência sazonal constitui uma evidência adicional de plausibilidade da previsão. Seu benefício preditivo é objeto da avaliação experimental.
+A estratégia escolhida pode apresentar pontuação de validação pior que a do líder original. Seu benefício preditivo é objeto da avaliação experimental.
 
 \subsection{Aplicação na janela de teste}
 
