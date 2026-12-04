@@ -244,7 +244,8 @@ def find_best_parameter_optuna(
         return {"alphas": np.logspace(-3, 3, 10)}
 
     study = optuna.create_study(direction="minimize")
-    study.optimize(objective_optuna, n_trials=35)
+    n_trials = int(os.environ.get("TSF_N_TRIALS", "35"))
+    study.optimize(objective_optuna, n_trials=n_trials)
 
     return study.best_params
 
@@ -343,7 +344,7 @@ def run_tsf_image_series(args):
     isProb = False
 
     aux_series = series
-    max_k = 4
+    max_k = int(os.environ.get("TSF_MAX_SPLITS", "4"))
     min_train_factor = 3
 
     qtd_series = horizon * max_k
@@ -620,7 +621,7 @@ def run_tsf_normal_series(args):
     isProb = False
 
     aux_series = series
-    max_k = 4
+    max_k = int(os.environ.get("TSF_MAX_SPLITS", "4"))
     min_train_factor = 3
 
     qtd_series = horizon * max_k
