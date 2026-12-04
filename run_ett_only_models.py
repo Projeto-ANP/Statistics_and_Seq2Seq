@@ -66,6 +66,7 @@ def build_tasks(
     tsf_dir: Path,
     datasets: list[str],
     configs: list[tuple[str, str]],
+    series_indices: list[int] | None = None,
 ) -> list[tuple]:
     tasks: list[tuple] = []
     loader = DatasetLoader()
@@ -80,8 +81,16 @@ def build_tasks(
         if horizon is None:
             horizon = {"hourly": 24, "half_hourly": 48, "15min": 96}.get(frequency)
         print(f"{dataset}: {len(df)} series, freq={frequency}, horizon={horizon}, file={path}")
+        indices = (
+            list(range(len(df))) if series_indices is None else list(series_indices)
+        )
+        for idx in indices:
+            if idx < 0 or idx >= len(df):
+                raise IndexError(
+                    f"series index {idx} out of range for {dataset} ({len(df)} series)"
+                )
         for regr, transform in configs:
-            for i in range(len(df)):
+            for i in indices:
                 tasks.append(
                     (
                         frequency,
@@ -165,6 +174,13 @@ def main() -> int:
     parser.add_argument("--processes", type=int, default=6)
     parser.add_argument("--datasets", nargs="+", default=DATASETS)
     parser.add_argument(
+        "--series",
+        nargs="+",
+        type=int,
+        default=None,
+        help="restrict to these dataset_index values (e.g. --series 0 1)",
+    )
+    parser.add_argument(
         "--configs",
         nargs="+",
         default=[f"{r}:{t}" for r, t in CONFIGS],
@@ -184,7 +200,7 @@ def main() -> int:
         configs.append((regr, transform))
 
     if not args.verify_only:
-        tasks = build_tasks(args.tsf_dir, args.datasets, configs)
+        tasks = build_tasks(args.tsf_dir, args.datasets, configs, args.series)
         print(f"Total tasks: {len(tasks)}")
         args.out_root.mkdir(parents=True, exist_ok=True)
         os.chdir(args.out_root)

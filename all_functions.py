@@ -1853,6 +1853,7 @@ def recursive_step(
     freq=None,
 ):
     example = X_test.iloc[0].values.reshape(1, -1)
+    n_features = example.shape[1]
     preds = []
     preds_real = []
     for i in range(horizon):
@@ -1895,20 +1896,35 @@ def recursive_step(
         # adiciona a predicao em escala real na lista de preds real
         preds_real.append(pred_real)
 
-        # normaliza novamente a ultima janela transformada para gerar o proximo X
-        next_window_real = train_completo.iloc[-window:]
-        next_window_transformed = transform_regressors(next_window_real, format=transform)
-        last_window_train_norm = np.asarray(znorm_2(next_window_transformed), dtype=float)
-
-        # transformo novamente para gerar novo X_test
-        if only_features:
-            rep_features = transform_series_only(
-                last_window_train_norm, representation, wavelet, level
+        # monta o proximo exemplo exatamente como as linhas de treino:
+        # mesma transformacao, mesma janela, mesma normalizacao e mesmo
+        # conjunto de features (o alvo e removido depois).
+        last_window_real = train_completo.iloc[-window:]
+        next_window_real = pd.Series(
+            np.concatenate(
+                [last_window_real.values, [last_window_real.values[-1]]]
             )
-        else:
-            rep_features = transform_series(
-                last_window_train_norm, representation, wavelet, level
+        )
+        next_window_transformed = transform_regressors(
+            next_window_real, format=transform
+        )
+        next_df = rolling_window_image(
+            next_window_transformed,
+            window,
+            representation,
+            wavelet,
+            level,
+            only_features=only_features,
+        )
+        next_df = next_df.replace([np.inf, -np.inf], np.nan).dropna()
+        if len(next_df) == 0:
+            raise RuntimeError(
+                "recursive_step: no valid window after transformation"
             )
-        example = rep_features.reshape(1, -1)
-        # print(example)
+        example = next_df.iloc[[-1], :-1].values
+        if example.shape[1] != n_features:
+            raise RuntimeError(
+                "recursive_step: feature mismatch "
+                f"({example.shape[1]} vs {n_features})"
+            )
     return preds_real
