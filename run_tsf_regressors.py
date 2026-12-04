@@ -219,6 +219,7 @@ def find_best_parameter_optuna(
     use_recursive_image=False,
     only_features=False,
     freq=None,
+    horizon_steps=None,
 ):
     global X_train_v
     global y_train_v
@@ -230,6 +231,10 @@ def find_best_parameter_optuna(
     global use_image_recursive
     global only_features_optuna
     global freq_optuna
+    global horizon
+
+    if horizon_steps is not None:
+        horizon = int(horizon_steps)
 
     X_train_v = train_x
     y_train_v = train_y
@@ -459,6 +464,7 @@ def run_tsf_image_series(args):
                         use_recursive_image=True,
                         only_features=only_features,
                         freq=freq,
+                        horizon_steps=horizon,
                     )
 
                 if regr == "rf":
@@ -713,6 +719,7 @@ def run_tsf_normal_series(args):
                             train_val,
                             test_val,
                             transform,
+                            horizon_steps=horizon,
                         )
 
                     if regr == "rf":
